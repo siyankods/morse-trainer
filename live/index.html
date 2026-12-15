@@ -25,7 +25,7 @@ select,input[type=number]{display:block;margin-top:4px;width:100%;background:#10
 footer{padding-top:16px}ol{padding-left:22px;margin:8px 0 0}.file{position:relative}.file input{position:absolute;inset:0;opacity:0;width:100%;cursor:pointer}.hint{margin-top:8px}.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
 </style></head>
 <body><main>
-<header><mark>ЧАСТОТА / LIVE 3</mark><a href="../">Тренажёр</a></header>
+<header><mark>ЧАСТОТА / LIVE 4</mark><a href="../">Тренажёр</a></header>
 <h1>Декодер Морзе</h1><p class="sub">Слушает сигнал, показывает буквы и произносит их по одной.</p>
 <section class="panel" aria-label="Приём сигнала">
 <div class="state" id="state" data-on="false"><span class="dot" aria-hidden="true"></span><span id="stateText" role="status">Микрофон выключен</span></div>
@@ -52,10 +52,11 @@ footer{padding-top:16px}ol{padding-left:22px;margin:8px 0 0}.file{position:relat
 <label class="wide"><input id="auto" type="checkbox" checked> Автоматическая чувствительность</label>
 <label class="wide"><input id="sayWords" type="checkbox"> Диктовать словами (Анна, Борис, Василий)</label>
 <label class="wide"><input id="compat" type="checkbox"> Совместимый вход для Safari</label>
+<label class="wide"><input id="strict" type="checkbox" checked> Только сигнал аппарата: узкая полоса и проверка ритма</label>
 <label class="wide"><input id="adapt" type="checkbox" checked> Подстраиваться под небольшие изменения темпа</label>
 </div><div class="row"><button id="apply">Применить</button><button id="reset">Вернуть настройки устройства</button></div>
 <p class="hint"><small>Буква появляется после паузы. «�» означает, что сочетание точек и тире не найдено. «Ё» передаётся как «Е».</small></p></details>
 <footer><small>На iPhone открой в Safari, подключи наушник и проверь вывод звука. iOS выбирает маршрут по умолчанию. Если Safari покажет разные входы, в настройках можно выбрать микрофон телефона. Держи вкладку открытой. Звук и текст не отправляются на сервер.</small></footer>
 </main>
-<script src="decoder-v3.js"></script><script src="voices-v2.js"></script><script src="app-v3.js"></script>
+<script src="decoder-v4.js"></script><script src="voices-v2.js"></script><script src="app-v4.js"></script>
 </body></html>
