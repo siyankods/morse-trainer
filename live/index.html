@@ -4,7 +4,7 @@
 <title>ЧАСТОТА • Живой декодер Морзе</title>
 <style>
 :root{color-scheme:dark;--bg:#101416;--box:#171d1f;--line:#303a3b;--muted:#a9b5b3;--ink:#f1f5ee;--acid:#d4fc72;--mono:ui-monospace,SFMono-Regular,Consolas,monospace}
-*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,sans-serif}
+*{box-sizing:border-box}[hidden]{display:none!important}body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,sans-serif}
 main{width:min(100% - 32px,690px);margin:0 auto;padding:22px 0 max(30px,env(safe-area-inset-bottom))}
 header{display:flex;justify-content:space-between;align-items:center;gap:12px;border-bottom:1px solid var(--line);padding-bottom:14px}
 mark{background:none;color:var(--acid);font:800 .85rem var(--mono);letter-spacing:.13em}
@@ -17,7 +17,7 @@ a{color:inherit}header a{color:var(--muted);font-size:.875rem}h1{font-size:clamp
 button,.file{appearance:none;display:inline-flex;align-items:center;justify-content:center;text-align:center;min-height:44px;background:#232c2e;color:var(--ink);border:1px solid #394546;border-radius:9px;font:650 .94rem system-ui;cursor:pointer;padding:9px 12px}
 button:disabled,.file:has(:disabled){opacity:.5;cursor:default}button:focus-visible,summary:focus-visible,.file:focus-within,a:focus-visible{outline:2px solid var(--acid);outline-offset:3px}.primary{background:var(--acid);color:#182114;border-color:transparent}.tiny{min-height:40px;padding:6px 10px;font-size:.84rem}
 .audio{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-top:14px}.audio label{flex:1;min-width:110px}.audio input{accent-color:var(--acid);width:18px;height:18px;vertical-align:middle}
-#message{margin-top:8px;min-height:1.5em;color:var(--muted)}#message[data-error=true]{color:#ffbdb4}#source{display:block;overflow-wrap:anywhere}
+#message{margin-top:8px;min-height:1.5em;color:var(--muted)}#message[data-error=true]{color:#ffbdb4}#source,#diagnostic{display:block;overflow-wrap:anywhere}
 h2{font-size:1rem;margin:0}.copy{margin-left:auto}.letter{font:800 clamp(3rem,15vw,6rem)/1.07 var(--mono);margin:8px 0;color:var(--acid)}
 #transcript{font:1.12rem/1.55 var(--mono);white-space:pre-wrap;overflow-wrap:anywhere;background:#0f1416;border-radius:8px;padding:12px;min-height:62px;max-height:250px;overflow:auto}#transcript:empty:before{content:'Здесь появится текст';color:var(--muted)}
 summary{cursor:pointer;font-weight:700;min-height:30px}.settings{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:12px 0}.settings label{font-size:.875rem}.settings label.wide{grid-column:1/-1}
@@ -25,14 +25,14 @@ select,input[type=number]{display:block;margin-top:4px;width:100%;background:#10
 footer{padding-top:16px}ol{padding-left:22px;margin:8px 0 0}.file{position:relative}.file input{position:absolute;inset:0;opacity:0;width:100%;cursor:pointer}.hint{margin-top:8px}.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
 </style></head>
 <body><main>
-<header><mark>ЧАСТОТА / LIVE</mark><a href="../">Тренажёр</a></header>
+<header><mark>ЧАСТОТА / LIVE 2</mark><a href="../">Тренажёр</a></header>
 <h1>Декодер Морзе</h1><p class="sub">Слушает сигнал, показывает буквы и произносит их по одной.</p>
 <section class="panel" aria-label="Приём сигнала">
 <div class="state" id="state" data-on="false"><span class="dot" aria-hidden="true"></span><span id="stateText" role="status">Микрофон выключен</span></div>
 <div class="meter" aria-hidden="true"><i id="bar"></i></div><div class="meta"><span id="profileText">1 300 Гц · точка 86 мс</span><span id="code" aria-label="Символ Морзе"></span></div>
 <div class="controls"><button id="start" class="primary">Включить микрофон</button><button id="demo">Демо-сигнал</button><label class="file">Открыть запись<input id="file" type="file" accept="audio/*,.wav,.mp3,.m4a,.aac,.caf,.ogg" aria-label="Открыть аудиозапись"></label></div>
 <div class="audio"><label><input id="speech" type="checkbox" checked> Озвучивать буквы</label><button id="check" class="tiny">Проверить звук</button></div>
-<p id="message" role="status"></p><small id="source"></small>
+<p id="message" role="status"></p><small id="source"></small><small id="diagnostic" aria-live="off"></small><button id="resume" class="tiny" hidden>Возобновить звук</button>
 </section>
 <section class="panel" aria-label="Расшифровка">
 <div class="top"><h2>Расшифровка</h2><div class="row"><button id="copy" class="tiny" disabled>Скопировать</button><button id="clear" class="tiny" disabled>Очистить</button></div></div>
@@ -48,10 +48,13 @@ footer{padding-top:16px}ol{padding-left:22px;margin:8px 0 0}.file{position:relat
 <label>Порог группы, мс<input id="group" type="number" min="250" max="4000" value="1060"></label>
 <label>Порог сигнала, dBFS<input id="threshold" type="number" min="-76" max="-20" value="-52"></label>
 <label>Вход (если доступен)<select id="device"><option value="">Автоматически</option></select></label>
+<label class="wide"><input id="auto" type="checkbox" checked> Автоматическая чувствительность</label>
+<label class="wide"><input id="sayWords" type="checkbox"> Диктовать словами (Анна, Борис, Василий)</label>
+<label class="wide"><input id="compat" type="checkbox"> Совместимый вход для Safari</label>
 <label class="wide"><input id="adapt" type="checkbox" checked> Подстраиваться под небольшие изменения темпа</label>
 </div><div class="row"><button id="apply">Применить</button><button id="reset">Вернуть настройки устройства</button></div>
 <p class="hint"><small>Буква появляется после паузы. «�» означает, что сочетание точек и тире не найдено. «Ё» передаётся как «Е».</small></p></details>
 <footer><small>На iPhone открой в Safari, подключи наушник и проверь вывод звука. iOS выбирает маршрут по умолчанию. Если Safari покажет разные входы, в настройках можно выбрать микрофон телефона. Держи вкладку открытой. Звук и текст не отправляются на сервер.</small></footer>
 </main>
-<script src="decoder.js"></script><script src="voices.js"></script><script src="app.js"></script>
+<script src="decoder-v2.js"></script><script src="voices-v2.js"></script><script src="app-v2.js"></script>
 </body></html>
