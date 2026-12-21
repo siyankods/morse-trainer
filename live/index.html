@@ -25,13 +25,14 @@ select,input[type=number]{display:block;margin-top:4px;width:100%;background:#10
 footer{padding-top:16px}ol{padding-left:22px;margin:8px 0 0}.file{position:relative}.file input{position:absolute;inset:0;opacity:0;width:100%;cursor:pointer}.hint{margin-top:8px}.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
 </style></head>
 <body><main>
-<header><mark>ЧАСТОТА / LIVE 7</mark><a href="../">Тренажёр</a></header>
+<header><mark>ЧАСТОТА / LIVE 8</mark><a href="../">Тренажёр</a></header>
 <h1>Декодер Морзе</h1><p class="sub">Слушает сигнал, показывает буквы и произносит их по одной.</p>
 <section class="panel" aria-label="Приём сигнала">
 <div class="state" id="state" data-on="false"><span class="dot" aria-hidden="true"></span><span id="stateText" role="status">Микрофон выключен</span></div>
 <div class="meter" aria-hidden="true"><i id="bar"></i></div><div class="meta"><span id="profileText">1 238,3 Гц · точка 83 мс</span><span id="code" aria-label="Символ Морзе"></span></div>
 <div class="controls"><button id="start" class="primary">Включить микрофон</button><button id="demo">Демо-сигнал</button><label class="file">Открыть запись<input id="file" type="file" accept="audio/*,.wav,.mp3,.m4a,.aac,.caf,.ogg" aria-label="Открыть аудиозапись"></label></div>
 <div class="audio"><label><input id="speech" type="checkbox" checked> Озвучивать буквы</label><button id="check" class="tiny">Проверить звук</button></div>
+<div class="audio"><label><input id="radiogram" type="checkbox" checked> Радиограмма: Ж Ж Ж = → 4 × 5</label></div><p id="packetStatus" class="hint" role="status"></p>
 <p id="message" role="status"></p><small id="source"></small><small id="diagnostic" aria-live="off"></small><button id="resume" class="tiny" hidden>Возобновить звук</button>
 </section>
 <section class="panel" aria-label="Расшифровка">
@@ -58,5 +59,5 @@ footer{padding-top:16px}ol{padding-left:22px;margin:8px 0 0}.file{position:relat
 <p class="hint"><small>Буква появляется после паузы. «�» означает, что сочетание точек и тире не найдено. «Ё» передаётся как «Е».</small></p></details>
 <footer><small>На iPhone открой в Safari, подключи наушник и проверь вывод звука. iOS выбирает маршрут по умолчанию. Если Safari покажет разные входы, в настройках можно выбрать микрофон телефона. Держи вкладку открытой. Звук и текст не отправляются на сервер.</small></footer>
 </main>
-<script src="decoder-live7.js"></script><script src="voices-v2.js"></script><script src="app-live7.js"></script>
+<script src="decoder-live8.js"></script><script src="voices-v2.js"></script><script src="app-live8.js"></script>
 </body></html>
