@@ -1,0 +1,254 @@
+'use strict';
+const $=id=>document.getElementById(id);
+const {hz,dot,letter,group}=DEVICE_PROFILE;
+const defaults={profile:'device',lang:'ru',hz,dot,letter,group,threshold:-52,adapt:true,auto:true,strict:true};
+const pref='morse-live-settings-v4';
+let cfg={...defaults}, talking=true, sayWords=false, compat=false;
+try{
+  const fresh=localStorage.getItem(pref), previous=localStorage.getItem('morse-live-settings-v3');
+  const saved=JSON.parse(fresh||previous||localStorage.getItem('morse-live-settings-v1')||'null');
+  if(saved){
+    const prefs={...saved.cfg};
+    if(!fresh&&prefs.profile==='device'){
+      const legacy=previous?{hz:1298.7,dot:85.7}:{hz:1300,dot:85.6,letter:340,group:1060};
+      for(const field of Object.keys(legacy))if(prefs[field]===legacy[field])delete prefs[field];
+    }
+    cfg={...cfg,...prefs};talking=saved.talking!==false;sayWords=!!saved.sayWords;compat=!!saved.compat;
+  }
+}catch{}
+function save(){try{localStorage.setItem(pref,JSON.stringify({cfg,talking,sayWords,compat}));}catch{}}
+function writeInputs(){
+  for(const key of Object.keys(defaults))if(key==='adapt'||key==='auto'||key==='strict')$(key).checked=!!cfg[key];else $(key).value=cfg[key];
+  fields();
+}
+function fields(){for(const key of ['letter','group'])$(key).disabled=$('profile').value!=='device';$('threshold').disabled=$('auto').checked;$('strict').disabled=$('profile').value!=='device';}
+function msg(str='',error=false){$('message').textContent=str;$('message').dataset.error=error;}
+function line(dot=cfg.dot){$('profileText').textContent=cfg.hz.toLocaleString('ru-RU',{maximumFractionDigits:1})+' Гц · точка '+dot.toLocaleString('ru-RU',{maximumFractionDigits:1})+' мс';}
+function writeSettings(){
+  const next={profile:$('profile').value,lang:$('lang').value,adapt:$('adapt').checked,auto:$('auto').checked,strict:$('strict').checked};
+  for(const key of ['hz','dot','letter','group','threshold']){
+    const el=$(key), v=el.valueAsNumber;
+    if(!Number.isFinite(v)||v<+el.min||v>+el.max){msg('Проверь значение в поле «'+el.parentElement.firstChild.textContent.trim()+'».',true);el.focus();return;}
+    next[key]=v;
+  }
+  if(next.profile==='device'&&next.group<=next.letter){msg('Порог группы должен быть больше порога буквы.',true);return;}
+  if(mode)stop();
+  cfg=next;sayWords=$('sayWords').checked;compat=$('compat').checked;save();line();msg('Настройки применены. Можно начать приём.');
+}
+$('profile').addEventListener('change',fields);$('auto').addEventListener('change',fields);
+$('apply').onclick=writeSettings;
+$('reset').onclick=()=>{if(mode)stop();cfg={...defaults};compat=false;sayWords=false;$('sayWords').checked=false;$('compat').checked=false;writeInputs();save();line();msg('Параметры твоего устройства восстановлены.');};
+$('speech').checked=talking;$('speech').onchange=()=>{talking=$('speech').checked;if(!talking)quiet();save();};
+let context,voiceBuffer,voicePromise,voiceAt=0, voiceNodes=new Set(),pendingVoice=[];
+let mode='',token=0,stream,mic,node,timer=0,watchdog=0,transcript='',stopping=false,frames=0,compatActive=false,lastFrames=0,lastMicUpdate=0;
+function setMode(m){
+  mode=m;
+  const labels={mic:'Приём с микрофона',pending:'Жду разрешение на микрофон',demo:'Демо: идёт приём',file:'Разбор аудиофайла'};
+  $('stateText').textContent=labels[m]||'Микрофон выключен';
+  $('state').dataset.on=m==='mic'||m==='demo';
+  $('start').textContent=m?'Остановить':'Включить микрофон';
+  for(const key of ['demo','file'])$(key).disabled=!!m;
+}
+function session(type){try{if(navigator.audioSession)navigator.audioSession.type=type;}catch{}}
+function prepare(){
+  const AC=window.AudioContext||window.webkitAudioContext;
+  if(!AC)throw new Error('В этом браузере нет Web Audio.');
+  if(!context)context=new AC();
+  const resumed=context.resume();
+  if(!voicePromise){
+    voicePromise=(async()=>{
+      const raw=Uint8Array.from(atob(VOICE_DATA),s=>s.charCodeAt(0));
+      voiceBuffer=await context.decodeAudioData(raw.buffer);
+      for(const entry of pendingVoice.splice(0))playVoice(entry.key);
+    })().catch(()=>{voicePromise=null;pendingVoice=[];msg('Не удалось загрузить озвучку. Расшифровка останется на экране.',true);});
+  }
+  return resumed;
+}
+function playVoice(key){
+  const name=cfg.lang==='en'&&/^[0-9]$/.test(key)?'en'+key:sayWords&&VOICE_INDEX['word'+key]?'word'+key:key;
+  const indices=VOICE_INDEX[name];
+  if(!indices)return;
+  if(!voiceBuffer){pendingVoice.push({key,time:context.currentTime});return;}
+  const at=Math.max(context.currentTime+.015,voiceAt);
+  const speed=mode==='mic'&&at-context.currentTime>1.0?1.26:1;
+  const s=context.createBufferSource();
+  s.buffer=voiceBuffer;s.playbackRate.value=speed;
+  const gain=context.createGain();gain.gain.value=.78;
+  s.connect(gain);gain.connect(context.destination);
+  s.onended=()=>{voiceNodes.delete(s);s.disconnect();gain.disconnect();};
+  voiceNodes.add(s);s.start(at,indices[0],indices[1]);voiceAt=at+indices[1]/speed+.085;
+}
+function quiet(){for(const s of voiceNodes){try{s.stop();}catch{}}voiceNodes.clear();pendingVoice=[];voiceAt=0;}
+$('check').onclick=async()=>{
+  try{
+    if(!stream)session('playback');
+    await prepare();await voicePromise;
+    if(!voiceBuffer)return;
+    quiet();for(const key of cfg.lang==='ru'?['А','Б','В']:['A','B','C'])playVoice(key);
+    msg('Проверка голоса: А, Б, В. Вывод на наушник выбирается в Пункте управления.');
+  }catch(e){msg(e.message,true);}
+};
+function stop(message='',retainAudio=false){
+  if(stopping)return;
+  stopping=true;++token;clearInterval(timer);clearInterval(watchdog);timer=0;watchdog=0;frames=0;lastFrames=0;lastMicUpdate=0;
+  releaseNode();
+  if(mic){mic.disconnect();mic=null;}
+  if(stream){for(const tr of stream.getTracks())tr.stop();stream=null;}
+  if(!retainAudio){quiet();session('playback');}$('resume').hidden=true;
+  $('source').textContent='';$('diagnostic').textContent='';$('bar').style.width='0%';$('code').textContent='';line();setMode('');msg(message);
+  stopping=false;
+}
+function show(data,voice=talking){
+  if(data.type==='meter'){
+    const db=20*Math.log10(Math.max(data.raw||0,.00001));
+    $('bar').style.width=Math.min(100,Math.max(0,(db+96)*1.45))+'%';line(data.dot);
+    if(mode==='mic'){
+      frames++;if(performance.now()-lastMicUpdate>210){
+        lastMicUpdate=performance.now();
+        const text=data.recent?'Ловлю тон ≈ '+Math.round(data.hz)+' Гц':db>-57?'Микрофон работает. Тон на фоне шума пока не выделился.':db>-88?'Слабый звук. Поднеси микрофон ближе.':'Вход почти без звука. Проверь выбранный микрофон.';
+        $('diagnostic').textContent=text+' · вход '+Math.round(db)+' дБ'+(compatActive?' · совместимый режим':'');
+      }
+    }
+    return;
+  }
+  if(data.type==='code'){$('code').textContent=data.code.replaceAll('.','·').replaceAll('-','−');return;}
+  if(data.type==='letter'){
+    transcript+=(data.space&&transcript?' ':'')+data.letter;
+    $('last').textContent=data.letter;
+    $('code').textContent=data.code.replaceAll('.','·').replaceAll('-','−');
+    $('transcript').textContent=transcript;$('transcript').scrollTop=$('transcript').scrollHeight;
+    $('copy').disabled=$('clear').disabled=false;
+    if(voice&&talking&&data.letter!=='�')playVoice(data.letter);
+  }
+}
+function empty(){
+  transcript='';$('transcript').textContent='';$('last').textContent='·';$('code').textContent='';
+  $('copy').disabled=$('clear').disabled=true;
+}
+$('clear').onclick=empty;
+$('copy').onclick=async()=>{try{await navigator.clipboard.writeText(transcript);msg('Текст скопирован.');}catch{msg('Копирование недоступно. Текст можно выделить вручную.',true);}};
+async function fillDevices(track){
+  const list=(await navigator.mediaDevices.enumerateDevices()).filter(x=>x.kind==='audioinput'&&x.deviceId&&x.deviceId!=='default');
+  if(stream?.getAudioTracks()[0]!==track)return;
+  const select=$('device'), last=select.value;
+  select.replaceChildren(new Option('Автоматически',''));
+  for(const [i,d] of list.entries())select.add(new Option(d.label||'Микрофон '+(i+1),d.deviceId));
+  if(list.some(x=>x.deviceId===last))select.value=last;
+  const actual=list.find(x=>x.deviceId===track.getSettings().deviceId);
+  $('source').textContent='Вход: '+(track.label||actual?.label||'системный микрофон')+'.';
+}
+let moduleReady;
+function releaseNode(){
+  if(!node)return;
+  if(node.port)node.port.onmessage=null;
+  if('onaudioprocess' in node)node.onaudioprocess=null;
+  try{mic?.disconnect(node);}catch{}
+  try{node.disconnect();}catch{}
+  node=null;
+}
+function useCompat(my){
+  if(my!==token)return;
+  if(!context.createScriptProcessor)throw new Error('В этом браузере нет совместимого аудиовхода.');
+  releaseNode();
+  const demod=new MorseDecoder(context.sampleRate,cfg,show);
+  node=context.createScriptProcessor(1024,1,1);
+  node.onaudioprocess=e=>{
+    e.outputBuffer.getChannelData(0).fill(0);
+    if(my===token)demod.feed(e.inputBuffer.getChannelData(0));
+  };
+  mic.connect(node);node.connect(context.destination);compatActive=true;
+}
+async function goMic(){
+  if(!navigator.mediaDevices?.getUserMedia){msg('Открой сайт напрямую в Safari по HTTPS: в этом окне микрофон недоступен.',true);return;}
+  const my=++token;frames=0;lastFrames=0;compatActive=false;setMode('pending');msg();$('source').textContent='';$('diagnostic').textContent='';
+  try{
+    session('play-and-record');
+    const ready=prepare();ready.catch(()=>{});
+    const device=$('device').value;
+    const constraints={channelCount:{ideal:1},echoCancellation:false,autoGainControl:false,noiseSuppression:false};
+    if(device)constraints.deviceId={exact:device};
+    let incoming;
+    try{incoming=await navigator.mediaDevices.getUserMedia({audio:constraints,video:false});}
+    catch(e){
+      if(my!==token)return;
+      if(!['NotReadableError','OverconstrainedError','AbortError','TypeError'].includes(e.name)||device)throw e;
+      incoming=await navigator.mediaDevices.getUserMedia({audio:true,video:false});
+    }
+    if(my!==token){incoming.getTracks().forEach(t=>t.stop());return;}
+    stream=incoming;
+    const track=stream.getAudioTracks()[0];
+    track.addEventListener('ended',()=>{if(my===token)stop('Система отключила микрофон.');});
+    track.addEventListener('mute',()=>{if(my===token)msg('Система временно заглушила микрофон.',true);});
+    track.addEventListener('unmute',()=>{if(my===token)msg('Микрофон снова доступен.');});
+    if(context.state!=='running')context.resume().catch(()=>{});
+    await Promise.race([ready,new Promise(resolve=>setTimeout(resolve,750))]);
+    if(my!==token)return;
+    mic=context.createMediaStreamSource(stream);
+    setMode('mic');$('source').textContent='Вход: '+(track.label||'системный микрофон')+'.';
+    fillDevices(track).catch(()=>{});
+    msg('Поднеси микрофон к источнику сигнала. Полоска показывает уровень входа.');
+    if(compat||!context.audioWorklet){useCompat(my);}
+    else{
+      try{
+        if(!moduleReady)moduleReady=context.audioWorklet.addModule('decoder-live7.js').catch(e=>{moduleReady=null;throw e;});
+        await Promise.race([moduleReady,new Promise((_,reject)=>setTimeout(()=>reject(new Error('AudioWorklet timeout')),1600))]);
+        if(my!==token)return;
+        node=new AudioWorkletNode(context,'morse-listener',{numberOfInputs:1,numberOfOutputs:1,outputChannelCount:[1],processorOptions:cfg});
+        node.onprocessorerror=()=>{if(my===token)try{useCompat(my);}catch{msg('Не удалось запустить обработку микрофона.',true);}};
+        node.port.onmessage=e=>{if(my===token)show(e.data);};
+        mic.connect(node);node.connect(context.destination);
+      }catch{if(my===token)useCompat(my);}
+    }
+    if(my!==token)return;
+    watchdog=setInterval(()=>{
+      if(my!==token)return;
+      if(frames===lastFrames){
+        if(!compatActive){
+          try{useCompat(my);}catch{}
+        }else if(context.state!=='running'){
+          $('diagnostic').textContent='Safari приостановил аудио. Нажми «Возобновить звук».';
+          $('resume').hidden=false;
+        }else{
+          $('diagnostic').textContent='Поток не поступает. Проверь разрешение Safari, затем перезапусти приём.';
+        }
+      }else{$('resume').hidden=true;}
+      lastFrames=frames;
+    },1350);
+  }catch(e){
+    if(my!==token)return;
+    stop();
+    const known={NotAllowedError:'Safari не дал доступ к микрофону. Проверь разрешение для сайта.',NotFoundError:'Микрофон не найден.',NotReadableError:'Микрофон занят или недоступен.',OverconstrainedError:'Выбранный микрофон недоступен. Выбери «Автоматически».'};
+    msg(known[e.name]||e.message,true);
+  }
+}
+$('resume').onclick=()=>context?.resume().catch(()=>msg('Не удалось восстановить звук. Останови и снова включи микрофон.',true));
+$('start').onclick=()=>mode?stop('Приём остановлен.'):goMic();
+$('demo').onclick=async()=>{
+  const my=++token;setMode('demo');msg('Демо подаёт тестовый сигнал внутри сайта, микрофон не нужен.');empty();quiet();
+  try{
+    session('playback');await prepare();if(my!==token)return;
+    const test=makeDemo(cfg), demod=new MorseDecoder(test.rate,cfg,show);let pos=0,begin=performance.now();
+    timer=setInterval(()=>{
+      const end=Math.min(test.pcm.length,Math.floor((performance.now()-begin)*test.rate/1000));
+      demod.feed(test.pcm.subarray(pos,end));pos=end;
+      if(pos===test.pcm.length)stop(transcript===test.expected?'Демо пройдено: «'+test.expected+'».':'Демо: не все буквы распознаны.',true);
+    },32);
+  }catch(e){if(my===token){stop();msg(e.message,true);}}
+};
+$('file').onchange=async e=>{
+  const file=e.target.files[0];e.target.value='';if(!file||mode)return;
+  if(file.size>35*1024*1024){msg('Выбери запись до 35 МБ.',true);return;}
+  const my=++token;setMode('file');empty();quiet();msg('Разбираю файл. Он не загружается на сервер.');
+  try{
+    session('playback');await prepare();
+    const audio=await context.decodeAudioData(await file.arrayBuffer());if(my!==token)return;
+    const demod=new MorseDecoder(audio.sampleRate,cfg,data=>show(data,false)), ch=audio.getChannelData(0);
+    const step=Math.round(audio.sampleRate/2);
+    for(let i=0;i<ch.length;i+=step){if(my!==token)return;demod.feed(ch.subarray(i,i+step));await new Promise(r=>setTimeout(r,0));}
+    if(my!==token)return;
+    demod.feed(new Float32Array(Math.round(audio.sampleRate*demod.letterGap()/1000)+audio.sampleRate/5));
+    stop(transcript?'Запись разобрана. Озвучка включается при живом приёме и в демо.':'Сигнал не найден. Проверь частоту и порог.');
+  }catch(e){if(my===token){stop();msg('Запись не прочиталась. Попробуй WAV, M4A или MP3.',true);}}
+};
+window.addEventListener('pagehide',()=>{if(mode)stop();});
+$('sayWords').checked=sayWords;$('compat').checked=compat;writeInputs();line();
