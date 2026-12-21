@@ -25,11 +25,11 @@ select,input[type=number]{display:block;margin-top:4px;width:100%;background:#10
 footer{padding-top:16px}ol{padding-left:22px;margin:8px 0 0}.file{position:relative}.file input{position:absolute;inset:0;opacity:0;width:100%;cursor:pointer}.hint{margin-top:8px}.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
 </style></head>
 <body><main>
-<header><mark>ЧАСТОТА / LIVE 6</mark><a href="../">Тренажёр</a></header>
+<header><mark>ЧАСТОТА / LIVE 7</mark><a href="../">Тренажёр</a></header>
 <h1>Декодер Морзе</h1><p class="sub">Слушает сигнал, показывает буквы и произносит их по одной.</p>
 <section class="panel" aria-label="Приём сигнала">
 <div class="state" id="state" data-on="false"><span class="dot" aria-hidden="true"></span><span id="stateText" role="status">Микрофон выключен</span></div>
-<div class="meter" aria-hidden="true"><i id="bar"></i></div><div class="meta"><span id="profileText">1 298,7 Гц · точка 85,7 мс</span><span id="code" aria-label="Символ Морзе"></span></div>
+<div class="meter" aria-hidden="true"><i id="bar"></i></div><div class="meta"><span id="profileText">1 238,3 Гц · точка 83 мс</span><span id="code" aria-label="Символ Морзе"></span></div>
 <div class="controls"><button id="start" class="primary">Включить микрофон</button><button id="demo">Демо-сигнал</button><label class="file">Открыть запись<input id="file" type="file" accept="audio/*,.wav,.mp3,.m4a,.aac,.caf,.ogg" aria-label="Открыть аудиозапись"></label></div>
 <div class="audio"><label><input id="speech" type="checkbox" checked> Озвучивать буквы</label><button id="check" class="tiny">Проверить звук</button></div>
 <p id="message" role="status"></p><small id="source"></small><small id="diagnostic" aria-live="off"></small><button id="resume" class="tiny" hidden>Возобновить звук</button>
@@ -39,12 +39,12 @@ footer{padding-top:16px}ol{padding-left:22px;margin:8px 0 0}.file{position:relat
 <div class="letter" id="last" aria-label="Последняя буква">·</div><div id="transcript"></div>
 </section>
 <details class="panel" id="settings"><summary>Настройки сигнала</summary>
-<p class="hint"><small>Профиль по записи с диктофона: 1298,7 Гц. Точка ≈ 86 мс, тире ≈ 257 мс; паузы ≈ 86 мс внутри знака, 770 мс между буквами и 1285 мс между группами.</small></p>
+<p class="hint"><small>Профиль по записи с диктофона: 1238,3 Гц. Точка ≈ 83 мс, тире ≈ 250 мс; паузы ≈ 83 мс внутри знака, 750 мс между буквами и 1250 мс между группами. Для тихого сигнала оставь автоматическую чувствительность включённой.</small></p>
 <div class="settings">
 <label>Алфавит<select id="lang"><option value="ru">Русский + цифры</option><option value="en">Латиница + цифры</option></select></label>
 <label>Паузы<select id="profile"><option value="device">Твоё устройство</option><option value="normal">Стандарт Морзе</option></select></label>
-<label>Тон, Гц<input id="hz" type="number" min="350" max="3000" value="1298.7" step="0.1"></label>
-<label>Точка, мс<input id="dot" type="number" min="55" max="300" step="0.1" value="85.7"></label>
+<label>Тон, Гц<input id="hz" type="number" min="350" max="3000" value="1238.3" step="0.1"></label>
+<label>Точка, мс<input id="dot" type="number" min="55" max="300" step="0.1" value="83"></label>
 <label>Порог буквы, мс<input id="letter" type="number" min="100" max="1800" value="360"></label>
 <label>Порог группы, мс<input id="group" type="number" min="250" max="4000" value="1030"></label>
 <label>Порог сигнала, dBFS<input id="threshold" type="number" min="-76" max="-20" value="-52"></label>
@@ -58,5 +58,5 @@ footer{padding-top:16px}ol{padding-left:22px;margin:8px 0 0}.file{position:relat
 <p class="hint"><small>Буква появляется после паузы. «�» означает, что сочетание точек и тире не найдено. «Ё» передаётся как «Е».</small></p></details>
 <footer><small>На iPhone открой в Safari, подключи наушник и проверь вывод звука. iOS выбирает маршрут по умолчанию. Если Safari покажет разные входы, в настройках можно выбрать микрофон телефона. Держи вкладку открытой. Звук и текст не отправляются на сервер.</small></footer>
 </main>
-<script src="decoder-v4.js"></script><script src="voices-v2.js"></script><script src="app-v4.js"></script>
+<script src="decoder-live7.js"></script><script src="voices-v2.js"></script><script src="app-live7.js"></script>
 </body></html>
